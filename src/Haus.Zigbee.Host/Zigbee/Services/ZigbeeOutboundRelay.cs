@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Haus.Core.Models;
@@ -96,7 +97,7 @@ public class ZigbeeOutboundRelay(
         }
 
         var device = command.Payload.Device;
-        if (device.NetworkAddress is not { } networkAddress)
+        if (!addressRegistry.TryGetKnownDevice(device.ExternalId, out var knownDevice))
         {
             await HandleMissingNetworkAddressAsync(device);
             TriggerBackgroundResolve(device);
@@ -105,8 +106,8 @@ public class ZigbeeOutboundRelay(
 
         var destinationResolver = new DeviceClusterDestinationResolver(
             lightingMapper,
-            device.Endpoints,
-            networkAddress,
+            knownDevice.Endpoints,
+            knownDevice.NetworkAddress,
             FallbackDestinationEndpoint
         );
         var requests = lightingMapper.Map(destinationResolver, command.Payload.Lighting);
@@ -184,15 +185,6 @@ public class ZigbeeOutboundRelay(
             return;
 
         addressRegistry.Register(new RegisterNetworkAddress(device.ExternalId, networkAddress));
-
-        // DeviceEntity.UpdateFromDiscoveredDevice unconditionally overwrites DeviceType, so the
-        // event must carry this command's already-classified DeviceType/Metadata -- publishing
-        // DeviceType.Unknown here would silently reclassify a known light back to Unknown on every
-        // stale-address command after a restart.
-        var hausMqttClient = await mqttClientFactory.CreateClient();
-        await hausMqttClient.PublishHausEventAsync(
-            new DeviceDiscoveredEvent(device.ExternalId, device.DeviceType, device.Metadata, networkAddress)
-        );
     }
 
     private async Task HandleMissingNetworkAddressAsync(DeviceModel device)
@@ -205,7 +197,7 @@ public class ZigbeeOutboundRelay(
 
     private class DeviceClusterDestinationResolver(
         HausLightingToZigbeeMapper lightingMapper,
-        DeviceEndpointModel[] endpoints,
+        IReadOnlyList<ZigbeeEndpoint> endpoints,
         ushort networkAddress,
         byte fallbackEndpoint
     ) : IClusterDestinationResolver
