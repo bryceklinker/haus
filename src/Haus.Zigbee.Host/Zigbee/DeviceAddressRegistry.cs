@@ -17,6 +17,11 @@ public class DeviceAddressRegistry(IKnownZigbeeDeviceStore store, ILogger<Device
 {
     private readonly ConcurrentDictionary<ushort, string> _externalIdsByNetworkAddress = new();
 
+    // The outbound command path (ZigbeeOutboundRelay) needs the reverse direction -- given a
+    // device it already knows the ExternalId of, where (network address + endpoints) to route a
+    // command to -- which the network-address-keyed cache above can't answer.
+    private readonly ConcurrentDictionary<string, KnownZigbeeDeviceRecord> _knownDevicesByExternalId = new();
+
     // Primes the cache from durable storage so devices that haven't re-announced since a restart
     // still resolve immediately on their next attribute report, instead of logging "no known
     // device" until they rejoin. Called once at host startup, after migrate-on-boot.
@@ -24,12 +29,20 @@ public class DeviceAddressRegistry(IKnownZigbeeDeviceStore store, ILogger<Device
     {
         var devices = await store.GetAllAsync(token);
         foreach (var device in devices)
+        {
             _externalIdsByNetworkAddress[device.NetworkAddress] = device.ExternalId;
+            _knownDevicesByExternalId[device.ExternalId] = device;
+        }
     }
 
     public void Register(RegisterNetworkAddress args)
     {
         _externalIdsByNetworkAddress[args.NetworkAddress] = args.ExternalId;
+        _knownDevicesByExternalId.AddOrUpdate(
+            args.ExternalId,
+            _ => new KnownZigbeeDeviceRecord(args.ExternalId, args.NetworkAddress, [], IsSleepy: false),
+            (_, existing) => existing with { NetworkAddress = args.NetworkAddress }
+        );
         Forget(PersistNetworkAddressAsync(args));
     }
 
@@ -39,6 +52,12 @@ public class DeviceAddressRegistry(IKnownZigbeeDeviceStore store, ILogger<Device
     public void RegisterKnownDevice(RegisterKnownDevice args)
     {
         _externalIdsByNetworkAddress[args.NetworkAddress] = args.ExternalId;
+        _knownDevicesByExternalId[args.ExternalId] = new KnownZigbeeDeviceRecord(
+            args.ExternalId,
+            args.NetworkAddress,
+            args.Endpoints,
+            args.IsSleepy
+        );
         Forget(PersistKnownDeviceAsync(args));
     }
 
@@ -47,12 +66,21 @@ public class DeviceAddressRegistry(IKnownZigbeeDeviceStore store, ILogger<Device
     public void SeedKnownDevice(RegisterKnownDevice args)
     {
         _externalIdsByNetworkAddress.TryAdd(args.NetworkAddress, args.ExternalId);
+        _knownDevicesByExternalId.TryAdd(
+            args.ExternalId,
+            new KnownZigbeeDeviceRecord(args.ExternalId, args.NetworkAddress, args.Endpoints, args.IsSleepy)
+        );
         Forget(PersistSeedAsync(args));
     }
 
     public bool TryGetExternalId(ushort networkAddress, [MaybeNullWhen(false)] out string externalId)
     {
         return _externalIdsByNetworkAddress.TryGetValue(networkAddress, out externalId);
+    }
+
+    public bool TryGetKnownDevice(string externalId, [MaybeNullWhen(false)] out KnownZigbeeDeviceRecord record)
+    {
+        return _knownDevicesByExternalId.TryGetValue(externalId, out record);
     }
 
     private async Task PersistNetworkAddressAsync(RegisterNetworkAddress args)
