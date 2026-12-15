@@ -12,13 +12,10 @@ public record DeviceModel(
     DeviceType DeviceType = DeviceType.Unknown,
     LightType LightType = LightType.None,
     MetadataModel[]? Metadata = null,
-    ushort? NetworkAddress = null,
-    LightingModel? Lighting = null,
-    DeviceEndpointModel[]? Endpoints = null
+    LightingModel? Lighting = null
 ) : IdentityModel
 {
     public MetadataModel[] Metadata { get; init; } = Metadata ?? [];
-    public DeviceEndpointModel[] Endpoints { get; init; } = Endpoints ?? [];
 
     // MudBlazor's MudDropZone keys rendered items by GetHashCode(); the default
     // record equality includes Metadata (an array, compared by reference), so a

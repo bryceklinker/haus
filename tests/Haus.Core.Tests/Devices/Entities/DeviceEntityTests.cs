@@ -33,27 +33,6 @@ public class DeviceEntityTest
     }
 
     [Fact]
-    public void WhenCreatedFromASleepyDiscoveredDeviceThenIsSleepyIsPersisted()
-    {
-        var model = new DeviceDiscoveredEvent("this-id", IsSleepy: true);
-
-        var entity = DeviceEntity.FromDiscoveredDevice(model, new FakeDomainEventBus());
-
-        Assert.True(entity.IsSleepy);
-    }
-
-    [Fact]
-    public void WhenUpdatedFromADiscoveredDeviceThenIsSleepyIsOverwritten()
-    {
-        var entity = new DeviceEntity();
-        entity.UpdateFromDiscoveredDevice(new DeviceDiscoveredEvent("", IsSleepy: true), new FakeDomainEventBus());
-
-        entity.UpdateFromDiscoveredDevice(new DeviceDiscoveredEvent("", IsSleepy: false), new FakeDomainEventBus());
-
-        Assert.False(entity.IsSleepy);
-    }
-
-    [Fact]
     public void WhenLightCreatedFromDeviceDiscoveredThenLightTypeIsLevel()
     {
         var model = new DeviceDiscoveredEvent(
@@ -67,44 +46,6 @@ public class DeviceEntityTest
         Assert.Equal(DeviceType.Light, entity.DeviceType);
         Assert.Equal(LightType.Level, entity.LightType);
         Assert.Equal(new LightingEntity(LightingDefaults.State, new LevelLightingEntity()), entity.Lighting);
-    }
-
-    [Fact]
-    public void WhenCreatedFromDeviceDiscoveredThenEndpointsArePersisted()
-    {
-        var model = new DeviceDiscoveredEvent(
-            "this-id",
-            Endpoints: [new DeviceEndpointModel(1, [0x0006, 0x0008]), new DeviceEndpointModel(2, [0x0300])]
-        );
-
-        var entity = DeviceEntity.FromDiscoveredDevice(model, new FakeDomainEventBus());
-
-        Assert.Equal(2, entity.Endpoints.Count);
-        Assert.Contains(entity.Endpoints, e =>
-            e.EndpointId == 1 && e.InClusters.SequenceEqual(new ushort[] { 0x0006, 0x0008 })
-        );
-        Assert.Contains(entity.Endpoints, e =>
-            e.EndpointId == 2 && e.InClusters.SequenceEqual(new ushort[] { 0x0300 })
-        );
-    }
-
-    [Fact]
-    public void WhenUpdatedFromDeviceDiscoveredThenEndpointsAreReplacedWithTheFullDiscoveredList()
-    {
-        var entity = new DeviceEntity();
-        entity.UpdateFromDiscoveredDevice(
-            new DeviceDiscoveredEvent("", Endpoints: [new DeviceEndpointModel(1, [0x0006])]),
-            new FakeDomainEventBus()
-        );
-
-        entity.UpdateFromDiscoveredDevice(
-            new DeviceDiscoveredEvent("", Endpoints: [new DeviceEndpointModel(2, [0x0300])]),
-            new FakeDomainEventBus()
-        );
-
-        var endpoint = Assert.Single(entity.Endpoints);
-        Assert.Equal(2, endpoint.EndpointId);
-        Assert.Equal(new ushort[] { 0x0300 }, endpoint.InClusters);
     }
 
     [Fact]
@@ -126,27 +67,6 @@ public class DeviceEntityTest
         entity.UpdateFromDiscoveredDevice(model, new FakeDomainEventBus());
 
         Assert.Equal(DeviceType.MotionSensor, entity.DeviceType);
-    }
-
-    [Fact]
-    public void WhenCreatedFromDeviceDiscoveredThenNetworkAddressIsSet()
-    {
-        var model = new DeviceDiscoveredEvent("this-id", NetworkAddress: 0x9abc);
-
-        var entity = DeviceEntity.FromDiscoveredDevice(model, new FakeDomainEventBus());
-
-        Assert.Equal((ushort)0x9abc, entity.NetworkAddress);
-    }
-
-    [Fact]
-    public void WhenUpdatedFromDiscoveredDeviceThenNetworkAddressIsUpdated()
-    {
-        var model = new DeviceDiscoveredEvent("", NetworkAddress: 0x1234);
-        var entity = new DeviceEntity();
-
-        entity.UpdateFromDiscoveredDevice(model, new FakeDomainEventBus());
-
-        Assert.Equal((ushort)0x1234, entity.NetworkAddress);
     }
 
     [Fact]
@@ -461,8 +381,7 @@ public class DeviceEntityTest
             LightType.Level,
             new RoomEntity(89, "ignore"),
             lighting,
-            metadata,
-            networkAddress: 0x9abc
+            metadata
         );
 
         var model = device.ToModel();
@@ -475,7 +394,6 @@ public class DeviceEntityTest
         Assert.Equal(89, model.RoomId);
         Assert.Equal(lighting.ToModel(), model.Lighting);
         Assert.Equal(metadata[0].ToModel(), Assert.Single(model.Metadata));
-        Assert.Equal((ushort)0x9abc, model.NetworkAddress);
     }
 
     [Fact]

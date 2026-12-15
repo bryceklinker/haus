@@ -80,15 +80,13 @@ public class DeviceBackfillServiceTests : IAsyncLifetime
         _coordinator!.DevicesToReturn = [new ZigbeeDevice(address, 0x1234, [])];
         _coordinator.DeviceInfoToReturn = new ZigbeeDeviceInfo("Philips", "929002335001");
         _coordinator.NetworkAddressToReturn = 0x5678;
-        DeviceDiscoveredEvent? published = null;
-        await _mqttClient!.SubscribeToHausEventsAsync<DeviceDiscoveredEvent>(DeviceDiscoveredEvent.Type, e =>
-            published = e.Payload
-        );
 
         await _service!.BackfillAsync(CancellationToken.None);
 
         Assert.Equal([address], _coordinator.ResolveNetworkAddressCalls);
-        Eventually.Assert(() => Assert.Equal((ushort?)0x5678, published?.NetworkAddress));
+        var found = _addressRegistry!.TryGetKnownDevice(ExternalIdConverter.ToExternalId(address), out var record);
+        Assert.True(found);
+        Assert.Equal((ushort)0x5678, record!.NetworkAddress);
     }
 
     [Fact]
@@ -98,30 +96,26 @@ public class DeviceBackfillServiceTests : IAsyncLifetime
         _coordinator!.DevicesToReturn = [new ZigbeeDevice(address, 0x1234, [])];
         _coordinator.DeviceInfoToReturn = new ZigbeeDeviceInfo("Philips", "929002335001");
         _coordinator.NetworkAddressToReturn = null;
-        DeviceDiscoveredEvent? published = null;
-        await _mqttClient!.SubscribeToHausEventsAsync<DeviceDiscoveredEvent>(DeviceDiscoveredEvent.Type, e =>
-            published = e.Payload
-        );
 
         await _service!.BackfillAsync(CancellationToken.None);
 
-        Eventually.Assert(() => Assert.Equal((ushort?)0x1234, published?.NetworkAddress));
+        var found = _addressRegistry!.TryGetKnownDevice(ExternalIdConverter.ToExternalId(address), out var record);
+        Assert.True(found);
+        Assert.Equal((ushort)0x1234, record!.NetworkAddress);
     }
 
     [Fact]
-    public async Task BackfillAsync_DeviceIsSleepy_PublishesIsSleepyOnTheDiscoveredEvent()
+    public async Task BackfillAsync_DeviceIsSleepy_RegistersIsSleepy()
     {
         var address = new IeeeAddress(1);
         _coordinator!.DevicesToReturn = [new ZigbeeDevice(address, 0x1234, [], IsSleepy: true)];
         _coordinator.DeviceInfoToReturn = new ZigbeeDeviceInfo("Philips", "929002335001");
-        DeviceDiscoveredEvent? published = null;
-        await _mqttClient!.SubscribeToHausEventsAsync<DeviceDiscoveredEvent>(DeviceDiscoveredEvent.Type, e =>
-            published = e.Payload
-        );
 
         await _service!.BackfillAsync(CancellationToken.None);
 
-        Eventually.Assert(() => Assert.True(published?.IsSleepy));
+        var found = _addressRegistry!.TryGetKnownDevice(ExternalIdConverter.ToExternalId(address), out var record);
+        Assert.True(found);
+        Assert.True(record!.IsSleepy);
     }
 
     [Fact]
@@ -131,14 +125,12 @@ public class DeviceBackfillServiceTests : IAsyncLifetime
         _coordinator!.DevicesToReturn = [new ZigbeeDevice(address, 0x1234, [], IsSleepy: false)];
         _coordinator.DeviceInfoToReturn = new ZigbeeDeviceInfo("Philips", "929002335001");
         _coordinator.IsSleepyToReturn = true;
-        DeviceDiscoveredEvent? published = null;
-        await _mqttClient!.SubscribeToHausEventsAsync<DeviceDiscoveredEvent>(DeviceDiscoveredEvent.Type, e =>
-            published = e.Payload
-        );
 
         await _service!.BackfillAsync(CancellationToken.None);
 
-        Eventually.Assert(() => Assert.True(published?.IsSleepy));
+        var found = _addressRegistry!.TryGetKnownDevice(ExternalIdConverter.ToExternalId(address), out var record);
+        Assert.True(found);
+        Assert.True(record!.IsSleepy);
     }
 
     [Fact]
