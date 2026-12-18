@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Haus.Core.Models;
-using Haus.Core.Models.Devices.Resolvers;
+using Haus.Zigbee.Host.Zigbee.Resolvers;
 
 namespace Haus.Utilities.Zigbee2Mqtt.GenerateDefaultDeviceTypeOptions;
 

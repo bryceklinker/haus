@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Haus.Core.Models;
+using Haus.Core.Models.Devices;
 
-namespace Haus.Core.Models.Devices.Resolvers;
+namespace Haus.Zigbee.Host.Zigbee.Resolvers;
 
 public interface IDeviceTypeResolver
 {

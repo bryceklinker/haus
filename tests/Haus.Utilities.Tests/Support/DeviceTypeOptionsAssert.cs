@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using Haus.Core.Models.Devices;
-using Haus.Core.Models.Devices.Resolvers;
+using Haus.Zigbee.Host.Zigbee.Resolvers;
 using Xunit;
 
 namespace Haus.Utilities.Tests.Support;

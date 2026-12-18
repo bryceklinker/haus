@@ -1,8 +1,8 @@
 using Haus.Core.Models.Devices;
-using Haus.Core.Models.Devices.Resolvers;
+using Haus.Zigbee.Host.Zigbee.Resolvers;
 using Xunit;
 
-namespace Haus.Core.Models.Tests.Devices.Resolvers;
+namespace Haus.Zigbee.Host.Tests.Zigbee.Resolvers;
 
 public class DeviceTypeResolverTests
 {

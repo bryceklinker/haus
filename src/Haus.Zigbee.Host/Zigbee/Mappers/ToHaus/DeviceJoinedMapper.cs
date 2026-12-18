@@ -1,7 +1,7 @@
 using Haus.Core.Models.Common;
 using Haus.Core.Models.Devices.Events;
-using Haus.Core.Models.Devices.Resolvers;
 using Haus.Zigbee.Host.Storage;
+using Haus.Zigbee.Host.Zigbee.Resolvers;
 using Haus.Zigbee.Models;
 
 namespace Haus.Zigbee.Host.Zigbee.Mappers.ToHaus;
