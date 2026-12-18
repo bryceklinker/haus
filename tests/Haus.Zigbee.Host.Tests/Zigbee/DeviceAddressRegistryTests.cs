@@ -130,4 +130,72 @@ public class DeviceAddressRegistryTests
         Assert.True(found);
         Assert.Equal(ExternalIdConverter.ToExternalId(address), externalId);
     }
+
+    [Fact]
+    public void TryGetKnownDevice_UnknownExternalId_ReturnsFalse()
+    {
+        var found = _registry.TryGetKnownDevice("0xunknown", out _);
+
+        Assert.False(found);
+    }
+
+    [Fact]
+    public void TryGetKnownDevice_RegisteredKnownDevice_ReturnsTrueAndTheFullRecord()
+    {
+        var endpoints = new[] { new ZigbeeEndpoint(1, 0x0104, 0x0100, [0x0000, 0x0006], [0x0019]) };
+
+        _registry.RegisterKnownDevice(new RegisterKnownDevice("0x1", 0x1234, endpoints, IsSleepy: true));
+
+        var found = _registry.TryGetKnownDevice("0x1", out var record);
+
+        Assert.True(found);
+        Assert.Equal("0x1", record!.ExternalId);
+        Assert.Equal((ushort)0x1234, record.NetworkAddress);
+        Assert.True(record.IsSleepy);
+        Assert.Equal(endpoints, record.Endpoints);
+    }
+
+    [Fact]
+    public void TryGetKnownDevice_SeededKnownDevice_ReturnsTrueAndTheFullRecord()
+    {
+        _registry.SeedKnownDevice(new RegisterKnownDevice("0x1", 0x1234, [], IsSleepy: true));
+
+        var found = _registry.TryGetKnownDevice("0x1", out var record);
+
+        Assert.True(found);
+        Assert.Equal((ushort)0x1234, record!.NetworkAddress);
+    }
+
+    [Fact]
+    public void Register_ExistingKnownDevice_UpdatesTheNetworkAddressButKeepsItsEndpointsAndSleepyState()
+    {
+        var endpoints = new[] { new ZigbeeEndpoint(1, 0x0104, 0x0100, [0x0000, 0x0006], [0x0019]) };
+        _registry.RegisterKnownDevice(new RegisterKnownDevice("0x1", 0x1234, endpoints, IsSleepy: true));
+
+        _registry.Register(new RegisterNetworkAddress("0x1", 0x5678));
+
+        var found = _registry.TryGetKnownDevice("0x1", out var record);
+        Assert.True(found);
+        Assert.Equal((ushort)0x5678, record!.NetworkAddress);
+        Assert.True(record.IsSleepy);
+        Assert.Equal(endpoints, record.Endpoints);
+    }
+
+    [Fact]
+    public async Task LoadAsync_PrimesTheForwardLookupFromAlreadyPersistedDevices()
+    {
+        var address = new IeeeAddress(1);
+        _registry.RegisterKnownDevice(
+            new RegisterKnownDevice(ExternalIdConverter.ToExternalId(address), 0x1234, [], IsSleepy: true)
+        );
+        await Eventually.AssertAsync(async () => Assert.Single(await _store.GetAllAsync()));
+
+        var registryAfterRestart = new DeviceAddressRegistry(_store, NullLogger<DeviceAddressRegistry>.Instance);
+        await registryAfterRestart.LoadAsync();
+
+        var found = registryAfterRestart.TryGetKnownDevice(ExternalIdConverter.ToExternalId(address), out var record);
+        Assert.True(found);
+        Assert.Equal((ushort)0x1234, record!.NetworkAddress);
+        Assert.True(record.IsSleepy);
+    }
 }

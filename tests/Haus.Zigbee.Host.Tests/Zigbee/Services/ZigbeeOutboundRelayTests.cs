@@ -11,6 +11,7 @@ using Haus.Mqtt.Client;
 using Haus.Testing.Support;
 using Haus.Testing.Support.Fakes;
 using Haus.Zigbee.Coordinator;
+using Haus.Zigbee.Host.Storage;
 using Haus.Zigbee.Host.Tests.Support;
 using Haus.Zigbee.Host.Zigbee;
 using Haus.Zigbee.Host.Zigbee.Services;
@@ -133,11 +134,9 @@ public class ZigbeeOutboundRelayTests : IAsyncLifetime
     public async Task HandleCommandAsync_LightingCommand_ResolvesNetworkAddressAndSendsCommands()
     {
         const ushort networkAddress = 0x1234;
-        var device = new DeviceModel
-        {
-            ExternalId = ExternalIdConverter.ToExternalId(new IeeeAddress(1)),
-            NetworkAddress = networkAddress,
-        };
+        var externalId = ExternalIdConverter.ToExternalId(new IeeeAddress(1));
+        _addressRegistry!.RegisterKnownDevice(new RegisterKnownDevice(externalId, networkAddress, [], IsSleepy: false));
+        var device = new DeviceModel { ExternalId = externalId };
         var message = new DeviceLightingChangedEvent(device, new LightingModel(LightingState.On))
             .AsHausCommand()
             .ToMqttMessage("haus/commands");
@@ -157,12 +156,16 @@ public class ZigbeeOutboundRelayTests : IAsyncLifetime
     public async Task HandleCommandAsync_LightingCommandForMultiEndpointDevice_SendsToTheEndpointExposingOnOff()
     {
         const ushort networkAddress = 0x1234;
-        var device = new DeviceModel
-        {
-            ExternalId = ExternalIdConverter.ToExternalId(new IeeeAddress(1)),
-            NetworkAddress = networkAddress,
-            Endpoints = [new DeviceEndpointModel(11, [0x0300]), new DeviceEndpointModel(12, [0x0006, 0x0008])],
-        };
+        var externalId = ExternalIdConverter.ToExternalId(new IeeeAddress(1));
+        ZigbeeEndpoint[] endpoints =
+        [
+            new ZigbeeEndpoint(11, 0x0104, 0x0100, [0x0300], []),
+            new ZigbeeEndpoint(12, 0x0104, 0x0100, [0x0006, 0x0008], []),
+        ];
+        _addressRegistry!.RegisterKnownDevice(
+            new RegisterKnownDevice(externalId, networkAddress, endpoints, IsSleepy: false)
+        );
+        var device = new DeviceModel { ExternalId = externalId };
         var message = new DeviceLightingChangedEvent(device, new LightingModel(LightingState.On))
             .AsHausCommand()
             .ToMqttMessage("haus/commands");
@@ -177,12 +180,16 @@ public class ZigbeeOutboundRelayTests : IAsyncLifetime
     public async Task HandleCommandAsync_LightingCommandForSplitClusterDevice_RoutesOnOffAndColorToTheirOwnDeclaredEndpoints()
     {
         const ushort networkAddress = 0x1234;
-        var device = new DeviceModel
-        {
-            ExternalId = ExternalIdConverter.ToExternalId(new IeeeAddress(1)),
-            NetworkAddress = networkAddress,
-            Endpoints = [new DeviceEndpointModel(1, [0x0006]), new DeviceEndpointModel(2, [0x0300])],
-        };
+        var externalId = ExternalIdConverter.ToExternalId(new IeeeAddress(1));
+        ZigbeeEndpoint[] endpoints =
+        [
+            new ZigbeeEndpoint(1, 0x0104, 0x0100, [0x0006], []),
+            new ZigbeeEndpoint(2, 0x0104, 0x0100, [0x0300], []),
+        ];
+        _addressRegistry!.RegisterKnownDevice(
+            new RegisterKnownDevice(externalId, networkAddress, endpoints, IsSleepy: false)
+        );
+        var device = new DeviceModel { ExternalId = externalId };
         var lighting = new LightingModel(
             LightingState.On,
             new LevelLightingModel(54),
@@ -297,40 +304,6 @@ public class ZigbeeOutboundRelayTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task HandleCommandAsync_LightingCommandWithoutNetworkAddressButResolvable_PublishesDeviceDiscoveredCarryingOriginalDeviceTypeAndMetadata()
-    {
-        const ushort resolvedNetworkAddress = 0x1234;
-        _coordinator!.NetworkAddressToReturn = resolvedNetworkAddress;
-        var externalId = ExternalIdConverter.ToExternalId(new IeeeAddress(1));
-        var metadata = new[] { new MetadataModel("model", "LED1836G9") };
-        var device = new DeviceModel
-        {
-            ExternalId = externalId,
-            DeviceType = DeviceType.Light,
-            Metadata = metadata,
-        };
-        var message = new DeviceLightingChangedEvent(device, new LightingModel(LightingState.On))
-            .AsHausCommand()
-            .ToMqttMessage("haus/commands");
-        DeviceDiscoveredEvent? published = null;
-        await _hausMqttClient!.SubscribeToHausEventsAsync<DeviceDiscoveredEvent>(DeviceDiscoveredEvent.Type, e =>
-            published = e.Payload
-        );
-
-        await _relay!.HandleCommandAsync(message, CancellationToken.None);
-
-        Assert.True(_addressRegistry!.TryGetExternalId(resolvedNetworkAddress, out var registeredExternalId));
-        Assert.Equal(externalId, registeredExternalId);
-        Eventually.Assert(() =>
-        {
-            Assert.Equal(externalId, published?.Id);
-            Assert.Equal(DeviceType.Light, published?.DeviceType);
-            Assert.Equal(resolvedNetworkAddress, published?.NetworkAddress);
-            Assert.Equal(metadata, published?.Metadata);
-        });
-    }
-
-    [Fact]
     public async Task HandleCommandAsync_LightingCommandWithoutNetworkAddress_SendsNothing()
     {
         var device = new DeviceModel { ExternalId = ExternalIdConverter.ToExternalId(new IeeeAddress(1)) };
@@ -366,11 +339,9 @@ public class ZigbeeOutboundRelayTests : IAsyncLifetime
     public async Task HandleCommandAsync_LightingCommandSendsSuccessfully_SendsThroughTheSingleCoordinatorPathExactlyOnce()
     {
         _coordinator!.ConfirmToReturn = SuccessfulConfirm();
-        var device = new DeviceModel
-        {
-            ExternalId = ExternalIdConverter.ToExternalId(new IeeeAddress(1)),
-            NetworkAddress = 0x1234,
-        };
+        var externalId = ExternalIdConverter.ToExternalId(new IeeeAddress(1));
+        _addressRegistry!.RegisterKnownDevice(new RegisterKnownDevice(externalId, 0x1234, [], IsSleepy: false));
+        var device = new DeviceModel { ExternalId = externalId };
         var message = new DeviceLightingChangedEvent(device, new LightingModel(LightingState.Off))
             .AsHausCommand()
             .ToMqttMessage("haus/commands");
@@ -389,11 +360,9 @@ public class ZigbeeOutboundRelayTests : IAsyncLifetime
     public async Task HandleCommandAsync_LightingCommandSendThrowsCommandDeliveryFailedException_LogsFailureWithoutRetryingItself()
     {
         _coordinator!.SendCommandShouldThrow = new CommandDeliveryFailedException(0xAD, attemptCount: 1);
-        var device = new DeviceModel
-        {
-            ExternalId = ExternalIdConverter.ToExternalId(new IeeeAddress(1)),
-            NetworkAddress = 0x1234,
-        };
+        var externalId = ExternalIdConverter.ToExternalId(new IeeeAddress(1));
+        _addressRegistry!.RegisterKnownDevice(new RegisterKnownDevice(externalId, 0x1234, [], IsSleepy: false));
+        var device = new DeviceModel { ExternalId = externalId };
         var message = new DeviceLightingChangedEvent(device, new LightingModel(LightingState.Off))
             .AsHausCommand()
             .ToMqttMessage("haus/commands");

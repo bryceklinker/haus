@@ -2,7 +2,6 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Linq;
-using Haus.Core.Models.Devices;
 using Haus.Core.Models.Devices.Events;
 using Haus.Core.Models.Lighting;
 using Haus.Zigbee.Models;
@@ -44,7 +43,7 @@ public class HausLightingToZigbeeMapper
     // default when no endpoints are known at all (e.g. a device persisted before endpoint
     // discovery existed).
     public byte ResolveDestinationEndpoint(
-        IReadOnlyList<DeviceEndpointModel> endpoints,
+        IReadOnlyList<ZigbeeEndpoint> endpoints,
         ushort clusterId,
         byte fallbackEndpoint
     )

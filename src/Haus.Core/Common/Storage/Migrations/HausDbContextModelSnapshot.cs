@@ -15,30 +15,7 @@ namespace Haus.Core.Common.Storage.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.12");
-
-            modelBuilder.Entity("Haus.Core.Devices.Entities.DeviceEndpointEntity", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<long>("DeviceId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<byte>("EndpointId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("InClusters")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("DeviceId");
-
-                    b.ToTable("DeviceEndpoints", (string)null);
-                });
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("Haus.Core.Devices.Entities.DeviceEntity", b =>
                 {
@@ -60,9 +37,6 @@ namespace Haus.Core.Common.Storage.Migrations
                     b.Property<long?>("Illuminance")
                         .HasColumnType("INTEGER");
 
-                    b.Property<bool>("IsSleepy")
-                        .HasColumnType("INTEGER");
-
                     b.Property<int>("LightType")
                         .HasColumnType("INTEGER");
 
@@ -72,9 +46,6 @@ namespace Haus.Core.Common.Storage.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("TEXT");
-
-                    b.Property<ushort?>("NetworkAddress")
-                        .HasColumnType("INTEGER");
 
                     b.Property<long?>("RoomId")
                         .HasColumnType("INTEGER");
@@ -183,17 +154,6 @@ namespace Haus.Core.Common.Storage.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Rooms", (string)null);
-                });
-
-            modelBuilder.Entity("Haus.Core.Devices.Entities.DeviceEndpointEntity", b =>
-                {
-                    b.HasOne("Haus.Core.Devices.Entities.DeviceEntity", "Device")
-                        .WithMany("Endpoints")
-                        .HasForeignKey("DeviceId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Device");
                 });
 
             modelBuilder.Entity("Haus.Core.Devices.Entities.DeviceEntity", b =>
@@ -406,8 +366,6 @@ namespace Haus.Core.Common.Storage.Migrations
 
             modelBuilder.Entity("Haus.Core.Devices.Entities.DeviceEntity", b =>
                 {
-                    b.Navigation("Endpoints");
-
                     b.Navigation("Metadata");
                 });
 

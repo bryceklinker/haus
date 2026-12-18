@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using Haus.Core.Models.Devices;
 using Haus.Core.Models.Devices.Events;
 using Haus.Core.Models.Lighting;
 using Haus.Zigbee.Host.Zigbee.Mappers.ToZigbee;
@@ -149,10 +148,10 @@ public class HausLightingToZigbeeMapperTests
     [Fact]
     public void ResolveDestinationEndpoint_EndpointDeclaresTheRequestedCluster_RoutesToThatEndpoint()
     {
-        DeviceEndpointModel[] endpoints =
+        ZigbeeEndpoint[] endpoints =
         [
-            new DeviceEndpointModel(1, [OnOffCluster]),
-            new DeviceEndpointModel(2, [ColorControlCluster]),
+            new ZigbeeEndpoint(1, 0, 0, [OnOffCluster], []),
+            new ZigbeeEndpoint(2, 0, 0, [ColorControlCluster], []),
         ];
 
         var result = _mapper.ResolveDestinationEndpoint(endpoints, ColorControlCluster, fallbackEndpoint: 9);
@@ -163,7 +162,7 @@ public class HausLightingToZigbeeMapperTests
     [Fact]
     public void ResolveDestinationEndpoint_SingleEndpointDevice_ReturnsThatEndpoint()
     {
-        DeviceEndpointModel[] endpoints = [new DeviceEndpointModel(5, [OnOffCluster])];
+        ZigbeeEndpoint[] endpoints = [new ZigbeeEndpoint(5, 0, 0, [OnOffCluster], [])];
 
         var result = _mapper.ResolveDestinationEndpoint(endpoints, OnOffCluster, fallbackEndpoint: 1);
 
@@ -173,11 +172,11 @@ public class HausLightingToZigbeeMapperTests
     [Fact]
     public void ResolveDestinationEndpoint_RequestedClusterNotFoundOnAnyEndpoint_FallsBackToTheEndpointExposingOnOff()
     {
-        DeviceEndpointModel[] endpoints =
+        ZigbeeEndpoint[] endpoints =
         [
-            new DeviceEndpointModel(1, [ColorControlCluster]),
-            new DeviceEndpointModel(2, [LevelControlCluster]),
-            new DeviceEndpointModel(3, [OnOffCluster]),
+            new ZigbeeEndpoint(1, 0, 0, [ColorControlCluster], []),
+            new ZigbeeEndpoint(2, 0, 0, [LevelControlCluster], []),
+            new ZigbeeEndpoint(3, 0, 0, [OnOffCluster], []),
         ];
 
         var result = _mapper.ResolveDestinationEndpoint(endpoints, 0x0402, fallbackEndpoint: 9);
@@ -188,10 +187,10 @@ public class HausLightingToZigbeeMapperTests
     [Fact]
     public void ResolveDestinationEndpoint_RequestedClusterAndOnOffNotFound_FallsBackToTheEndpointExposingLevel()
     {
-        DeviceEndpointModel[] endpoints =
+        ZigbeeEndpoint[] endpoints =
         [
-            new DeviceEndpointModel(1, [ColorControlCluster]),
-            new DeviceEndpointModel(2, [LevelControlCluster]),
+            new ZigbeeEndpoint(1, 0, 0, [ColorControlCluster], []),
+            new ZigbeeEndpoint(2, 0, 0, [LevelControlCluster], []),
         ];
 
         var result = _mapper.ResolveDestinationEndpoint(endpoints, 0x0402, fallbackEndpoint: 9);
@@ -202,7 +201,7 @@ public class HausLightingToZigbeeMapperTests
     [Fact]
     public void ResolveDestinationEndpoint_RequestedClusterOnOffAndLevelNotFound_FallsBackToTheEndpointExposingColor()
     {
-        DeviceEndpointModel[] endpoints = [new DeviceEndpointModel(1, [ColorControlCluster])];
+        ZigbeeEndpoint[] endpoints = [new ZigbeeEndpoint(1, 0, 0, [ColorControlCluster], [])];
 
         var result = _mapper.ResolveDestinationEndpoint(endpoints, 0x0402, fallbackEndpoint: 9);
 
@@ -212,7 +211,11 @@ public class HausLightingToZigbeeMapperTests
     [Fact]
     public void ResolveDestinationEndpoint_NoneOfThePreferredClustersExposed_FallsBackToFirstDiscoveredEndpoint()
     {
-        DeviceEndpointModel[] endpoints = [new DeviceEndpointModel(7, [0x0402]), new DeviceEndpointModel(8, [0x0403])];
+        ZigbeeEndpoint[] endpoints =
+        [
+            new ZigbeeEndpoint(7, 0, 0, [0x0402], []),
+            new ZigbeeEndpoint(8, 0, 0, [0x0403], []),
+        ];
 
         var result = _mapper.ResolveDestinationEndpoint(endpoints, 0x0501, fallbackEndpoint: 9);
 

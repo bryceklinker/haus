@@ -28,7 +28,6 @@ public record DeviceEntity : Entity
         d.DeviceType,
         d.LightType,
         d.Metadata.Select(m => new MetadataModel(m.Key, m.Value)).ToArray(),
-        d.NetworkAddress,
         d.Lighting == null
             ? null
             : new LightingModel(
@@ -44,8 +43,7 @@ public record DeviceEntity : Entity
                 d.Lighting.Color == null
                     ? null
                     : new ColorLightingModel(d.Lighting.Color.Red, d.Lighting.Color.Green, d.Lighting.Color.Blue)
-            ),
-        d.Endpoints.Select(e => new DeviceEndpointModel(e.EndpointId, e.InClusters)).ToArray()
+            )
     );
 
     private static readonly Lazy<Func<DeviceEntity, DeviceModel>> ToModelFunc = new(ToModelExpression.Compile);
@@ -59,10 +57,6 @@ public record DeviceEntity : Entity
 
     public ICollection<DeviceMetadataEntity> Metadata { get; init; } = [];
 
-    public ICollection<DeviceEndpointEntity> Endpoints { get; init; } = [];
-
-    public ushort? NetworkAddress { get; set; }
-
     public RoomEntity? Room { get; set; }
 
     public LightingEntity? Lighting { get; set; }
@@ -71,8 +65,6 @@ public record DeviceEntity : Entity
     public long? Lux { get; set; }
     public double? Temperature { get; set; }
     public long? BatteryLevel { get; set; }
-
-    public bool IsSleepy { get; set; }
 
     public bool IsLight => DeviceType == DeviceType.Light;
 
@@ -87,9 +79,7 @@ public record DeviceEntity : Entity
         LightType lightType = LightType.None,
         RoomEntity? room = null,
         LightingEntity? lighting = null,
-        ICollection<DeviceMetadataEntity>? metadata = null,
-        ushort? networkAddress = null,
-        ICollection<DeviceEndpointEntity>? endpoints = null
+        ICollection<DeviceMetadataEntity>? metadata = null
     )
     {
         Id = id;
@@ -100,8 +90,6 @@ public record DeviceEntity : Entity
         Room = room;
         Lighting = lighting ?? GenerateDefaultLighting();
         Metadata = metadata ?? new List<DeviceMetadataEntity>();
-        NetworkAddress = networkAddress;
-        Endpoints = endpoints ?? new List<DeviceEndpointEntity>();
     }
 
     public DeviceModel ToModel()
@@ -120,14 +108,11 @@ public record DeviceEntity : Entity
     {
         DeviceType = @event.DeviceType;
         LightType = GetValidLightType(@event.DeviceType, LightType);
-        NetworkAddress = @event.NetworkAddress;
-        IsSleepy = @event.IsSleepy;
         Lighting = GenerateDefaultLighting();
         if (IsLight)
             ChangeLighting(Lighting, domainEventBus);
 
         AddOrUpdateMetadata(@event.Metadata);
-        ReplaceEndpoints(@event.Endpoints);
     }
 
     public void UpdateFromModel(DeviceModel model, IDomainEventBus domainEvenBus)
@@ -197,13 +182,6 @@ public record DeviceEntity : Entity
             existing.Update(value);
         else
             Metadata.Add(new DeviceMetadataEntity(key, value) { Device = this });
-    }
-
-    private void ReplaceEndpoints(IEnumerable<DeviceEndpointModel> models)
-    {
-        Endpoints.Clear();
-        foreach (var model in models)
-            Endpoints.Add(new DeviceEndpointEntity(model.EndpointId, model.InClusters) { Device = this });
     }
 
     public void AssignToRoom(RoomEntity room, IDomainEventBus domainEventBus)
