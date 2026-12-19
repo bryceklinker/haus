@@ -1,5 +1,4 @@
 using System;
-using Haus.Core.Models.Devices.Resolvers;
 using Haus.Mqtt.Client;
 using Haus.Mqtt.Client.Settings;
 using Haus.Zigbee.Coordinator;
@@ -11,6 +10,7 @@ using Haus.Zigbee.Host.Zigbee;
 using Haus.Zigbee.Host.Zigbee.Mappers.ToHaus;
 using Haus.Zigbee.Host.Zigbee.Mappers.ToHaus.DeviceEvents;
 using Haus.Zigbee.Host.Zigbee.Mappers.ToZigbee;
+using Haus.Zigbee.Host.Zigbee.Resolvers;
 using Haus.Zigbee.Host.Zigbee.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;

@@ -1,4 +1,6 @@
-namespace Haus.Core.Models.Devices.Resolvers;
+using Haus.Core.Models.Devices;
+
+namespace Haus.Zigbee.Host.Zigbee.Resolvers;
 
 public record DeviceTypeOptions(string? Vendor = null, string? Model = null, DeviceType DeviceType = DeviceType.Unknown)
 {
