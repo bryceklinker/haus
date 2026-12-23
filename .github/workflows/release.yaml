@@ -37,7 +37,7 @@ jobs:
         uses: ./.github/actions/setup-machine
 
       - name: Install git-cliff
-        uses: taiki-e/install-action@v2.91.1
+        uses: taiki-e/install-action@v2.91.5
         with:
           tool: git-cliff
 
@@ -86,7 +86,7 @@ jobs:
         run: ./scripts/generate-release-notes.sh "${{ steps.compute_version.outputs.new_tag }}" > release-notes.md
 
       - name: Create Release
-        uses: softprops/action-gh-release@v3.0.6
+        uses: softprops/action-gh-release@v3.1.0
         with:
           tag_name: ${{ steps.compute_version.outputs.new_tag }}
           name: Release ${{ steps.compute_version.outputs.new_tag }}
